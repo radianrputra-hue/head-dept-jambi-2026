@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Kas Head Dept Jambi 2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #F4F5F7;
+      --card: #FFFFFF;
+      --border: #E5E7EB;
+      --maroon: #8B151B;
+      --maroon-dark: #6D0F14;
+      --text: #111827;
+      --muted: #6B7280;
+      --green: #15803D;
+      --red: #B91C1C;
+      --purple: #7E22CE;
+    }
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .wrap { max-width: 1240px; margin: 0 auto; }
+    .topbar, .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; }
+    .topbar { padding: 18px 22px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; align-items: center; }
+    .title { margin: 0; font-size: 20px; font-weight: 700; }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .badge { display: inline-block; background: #DCFCE7; color: var(--green); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-right: 6px; }
+    .actions { display: flex; gap: 8px; }
+    button { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 14px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button.primary { background: var(--maroon); color: #fff; border-color: var(--maroon); }
+    .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .kpi.accent { background: var(--maroon); color: #fff; border-color: var(--maroon-dark); }
+    .kpi-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--muted); text-transform: uppercase; }
+    .kpi.accent .kpi-label { color: rgba(255,255,255,.85); }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 8px; font-variant-numeric: tabular-nums; }
+    .kpi-val.green { color: var(--green); }
+    .kpi-val.red { color: var(--red); }
+    .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    .tab { padding: 10px; border-radius: 999px; border: 1px solid var(--border); background: #fff; font-weight: 600; }
+    .tab.active { background: var(--maroon); color: #fff; border-color: var(--maroon); }
+    .grid-2 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; }
+    .card { padding: 18px; }
+    .card h3 { margin: 0 0 4px; font-size: 16px; }
+    .card p { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+    .table-wrap { overflow-x: auto; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    td.num, th.num { text-align: right; }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; background: #F3F4F6; }
+    .form-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+    input, select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+    .hidden { display: none; }
+    @media (max-width: 900px) {
+      .kpis, .grid-2, .form-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1 class="title">Dashboard Rekapitulasi Kas Head Dept Jambi</h1>
+        <div class="sub"><span class="badge">Live Google Sheets</span><span id="lastSync">Memuat data...</span></div>
+      </div>
+      <div class="actions">
+        <button onclick="loadData()">Refresh</button>
+        <button class="primary" onclick="exportMutasiCSV()">Export CSV</button>
+      </div>
+    </div>
+
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-label">Saldo Awal Kas</div><div class="kpi-val" id="kpiAwal">Rp 0</div></div>
+      <div class="kpi"><div class="kpi-label">Total Kas Masuk</div><div class="kpi-val green" id="kpiMasuk">Rp 0</div></div>
+      <div class="kpi"><div class="kpi-label">Total Kas Keluar</div><div class="kpi-val red" id="kpiKeluar">Rp 0</div></div>
+      <div class="kpi accent"><div class="kpi-label">Saldo Akhir Kas</div><div class="kpi-val" id="kpiAkhir">Rp 0</div></div>
+      <div class="kpi"><div class="kpi-label">Total Rekap Iuran</div><div class="kpi-val" id="kpiIuran">Rp 0</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="ringkasan" onclick="switchTab('ringkasan')">Ringkasan & Grafik</button>
+      <button class="tab" data-tab="mutasi" onclick="switchTab('mutasi')">Mutasi Kas (Sheet)</button>
+      <button class="tab" data-tab="iuran" onclick="switchTab('iuran')">Rekap Iuran Per Orang</button>
+    </div>
+
+    <section id="tab-ringkasan">
+      <div class="grid-2">
+        <div class="card">
+          <h3>Pemasukan Iuran Anggota per Bulan (2026)</h3>
+          <p>Otomatis dari matriks Iuran_Anggota (dalam Rupiah)</p>
+          <canvas id="barChart" height="150"></canvas>
+        </div>
+        <div class="card">
+          <h3>Distribusi Pengeluaran</h3>
+          <p>Berdasarkan kategori mutasi kas keluar</p>
+          <canvas id="donutChart" height="150"></canvas>
+        </div>
+      </div>
+      <div class="card table-wrap">
+        <h3>Mutasi Kas Terbaru</h3>
+        <table>
+          <thead>
+            <tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Saldo Berjalan</th></tr>
+          </thead>
+          <tbody id="ringkasanMutasiBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-mutasi" class="card hidden">
+      <h3>Input & Riwayat Mutasi Kas</h3>
+      <p>Data dikirim langsung ke tab <code>Mutasi</code> di Google Sheets</p>
+      <form class="form-row" onsubmit="submitMutasi(event)">
+        <input type="date" id="mTanggal" required />
+        <select id="mKategori">
+          <option value="KAS">KAS</option>
+          <option value="ADMIN">ADMIN</option>
+          <option value="KONSUMSI MEETING">KONSUMSI MEETING</option>
+          <option value="LAIN-LAIN">LAIN-LAIN</option>
+        </select>
+        <input type="text" id="mSumber" placeholder="Sumber Dana" />
+        <input type="number" id="mMasuk" placeholder="Masuk (Rp)" value="0" min="0" />
+        <input type="number" id="mKeluar" placeholder="Keluar (Rp)" value="0" min="0" />
+        <button class="primary" type="submit">Simpan</button>
+      </form>
+      <input type="text" id="mKet" placeholder="Keterangan / Uraian Transaksi" style="width:100%;margin-bottom:12px;" />
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Tanggal</th><th>Kategori</th><th>Sumber Dana</th><th>Keterangan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Saldo Berjalan</th></tr>
+          </thead>
+          <tbody id="mutasiBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="tab-iuran" class="card hidden">
+      <h3>Detail Iuran Per Orang Per Bulan (Ribuan Rp)</h3>
+      <p>Sumber langsung dari tab <code>Iuran_Anggota</code></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>No</th><th>Nama</th><th>Dept</th><th class="num">Iuran</th>
+              <th class="num">JAN</th><th class="num">FEB</th><th class="num">MAR</th><th class="num">APR</th>
+              <th class="num">MAY</th><th class="num">JUN</th><th class="num">JUL</th><th class="num">AUG</th>
+              <th class="num">SEP</th><th class="num">OCT</th><th class="num">NOV</th><th class="num">DEC</th>
+              <th class="num">TOTAL</th>
+            </tr>
+          </thead>
+          <tbody id="iuranBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/a/macros/sat.co.id/s/AKfycbwZen3LrDNYIWfWS0WhRa6uUlLtbq72JxDWAUH4CsbkvqiBhmlSS08WLn-znB4vVcqgkQ/exec';
+    const MONTHS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+    let STATE = { mutasi: [], iuran: [] };
+    let barChart, donutChart;
+
+    const rp = n => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+
+    function switchTab(name) {
+      ['ringkasan', 'mutasi', 'iuran'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+        document.querySelector(`[data-tab="${t}"]`).classList.toggle('active', t === name);
+      });
+    }
+
+    async function loadData() {
+      const res = await fetch(API_URL, { cache: 'no-store' });
+      const data = await res.json();
+      STATE = data;
+      document.getElementById('lastSync').textContent = 'Diperbarui: ' + new Date(data.updatedAt).toLocaleString('id-ID');
+
+      document.getElementById('kpiAwal').textContent = rp(data.saldoAwal);
+      document.getElementById('kpiMasuk').textContent = rp(data.totalMasuk);
+      document.getElementById('kpiKeluar').textContent = rp(data.totalKeluar);
+      document.getElementById('kpiAkhir').textContent = rp(data.saldoAkhir);
+
+      const iuranRows = data.iuran || [];
+      const totalIuranRp = iuranRows.reduce((sum, r) =>
+        sum + MONTHS.reduce((s, m) => s + Number(r[m] || 0), 0) * 1000, 0);
+      document.getElementById('kpiIuran').textContent = rp(totalIuranRp);
+
+      renderMutasi(data.saldoAwal, data.mutasi || []);
+      renderIuran(iuranRows);
+      renderCharts(data.mutasi || [], iuranRows);
+    }
+
+    function renderMutasi(saldoAwal, mutasi) {
+      let running = Number(saldoAwal || 0);
+      const enriched = mutasi.map(r => {
+        running += Number(r.Masuk || 0) - Number(r.Keluar || 0);
+        return { ...r, saldoBerjalan: running };
+      });
+
+      const latest = [...enriched].reverse().slice(0, 8);
+      document.getElementById('ringkasanMutasiBody').innerHTML = latest.map(r => `
+        <tr>
+          <td>${r.Tanggal || ''}</td>
+          <td><span class="pill">${r.Kategori || ''}</span></td>
+          <td>${r.Keterangan || ''}</td>
+          <td class="num" style="color:var(--green)">${Number(r.Masuk) ? rp(r.Masuk) : '-'}</td>
+          <td class="num" style="color:var(--red)">${Number(r.Keluar) ? rp(r.Keluar) : '-'}</td>
+          <td class="num"><strong>${rp(r.saldoBerjalan)}</strong></td>
+        </tr>
+      `).join('');
+
+      document.getElementById('mutasiBody').innerHTML = [...enriched].reverse().map(r => `
+        <tr>
+          <td>${r.Tanggal || ''}</td>
+          <td><span class="pill">${r.Kategori || ''}</span></td>
+          <td>${r.Sumber_Dana || ''}</td>
+          <td>${r.Keterangan || ''}</td>
+          <td class="num" style="color:var(--green)">${Number(r.Masuk) ? rp(r.Masuk) : '-'}</td>
+          <td class="num" style="color:var(--red)">${Number(r.Keluar) ? rp(r.Keluar) : '-'}</td>
+          <td class="num"><strong>${rp(r.saldoBerjalan)}</strong></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderIuran(rows) {
+      document.getElementById('iuranBody').innerHTML = rows.map(r => {
+        const total = MONTHS.reduce((s, m) => s + Number(r[m] || 0), 0);
+        return `
+          <tr>
+            <td>${r.No || ''}</td>
+            <td><strong>${r.Nama || ''}</strong></td>
+            <td>${r.Dept || ''}</td>
+            <td class="num">${r.Tarif_k || 0}</td>
+            ${MONTHS.map(m => `<td class="num">${Number(r[m]) ? r[m] : '-'}</td>`).join('')}
+            <td class="num"><strong>${total}</strong></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCharts(mutasi, iuran) {
+      const monthly = MONTHS.map(m =>
+        iuran.reduce((s, r) => s + Number(r[m] || 0), 0) * 1000
+      );
+      const cats = {};
+      mutasi.forEach(r => {
+        const kel = Number(r.Keluar || 0);
+        if (kel > 0) cats[r.Kategori || 'LAIN-LAIN'] = (cats[r.Kategori || 'LAIN-LAIN'] || 0) + kel;
+      });
+
+      if (barChart) barChart.destroy();
+      barChart = new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+          labels: MONTHS.map(m => m + '-26'),
+          datasets: [{ label: 'Iuran (Rp)', data: monthly, backgroundColor: '#8B151B', borderRadius: 4 }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+
+      const catLabels = Object.keys(cats);
+      const catVals = Object.values(cats);
+      if (donutChart) donutChart.destroy();
+      donutChart = new Chart(document.getElementById('donutChart'), {
+        type: 'doughnut',
+        data: {
+          labels: catLabels,
+          datasets: [{
+            data: catVals,
+            backgroundColor: ['#8B151B', '#7E22CE', '#B91C1C', '#D97706']
+          }]
+        },
+        options: { responsive: true, cutout: '62%' }
+      });
+    }
+
+    async function submitMutasi(e) {
+      e.preventDefault();
+      await fetch(API_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'mutasi',
+          Tanggal: document.getElementById('mTanggal').value,
+          Kategori: document.getElementById('mKategori').value,
+          Sumber_Dana: document.getElementById('mSumber').value,
+          Masuk: Number(document.getElementById('mMasuk').value || 0),
+          Keluar: Number(document.getElementById('mKeluar').value || 0),
+          Keterangan: document.getElementById('mKet').value
+        })
+      });
+      e.target.reset();
+      document.getElementById('mKet').value = '';
+      setTimeout(loadData, 1000);
+    }
+
+    function exportMutasiCSV() {
+      const headers = ['Tanggal','Kategori','Sumber_Dana','Masuk','Keluar','Keterangan'];
+      const lines = [headers.join(',')].concat(
+        (STATE.mutasi || []).map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))
+      );
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'mutasi-kas-head-dept-jambi-2026.csv';
+      a.click();
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
